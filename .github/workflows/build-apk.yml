@@ -1,0 +1,42 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the game
+        run: unzip -o whiteout-android.zip
+
+      - name: Bundle Three.js so the app works offline
+        run: |
+          npm pack three@0.160.0
+          tar -xzf three-0.160.0.tgz
+          WWW=app/src/main/assets/www
+          mkdir -p $WWW/vendor/three/build $WWW/vendor/three/examples
+          cp package/build/three.module.js $WWW/vendor/three/build/
+          cp -r package/examples/jsm $WWW/vendor/three/examples/
+          sed -i 's#https://cdn.jsdelivr.net/npm/three@0.160.0/#./vendor/three/#g' $WWW/index.html
+          grep -q './vendor/three/build/three.module.js' $WWW/index.html
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WhiteoutRally-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
